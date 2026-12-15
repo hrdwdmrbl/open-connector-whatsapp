@@ -51,9 +51,6 @@ it("persists received history and serves all read actions while the socket is of
   expect(options.shouldSyncHistoryMessage({ syncType: 2 })).toBe(true);
   expect(options.markOnlineOnConnect).toBe(false);
   expect(options.syncFullHistory).toBe(false);
-  listeners["connection.update"]!({ qr: "synthetic-pairing-code" } as never);
-  expect(await getWhatsappBaileysStatus()).toMatchObject({ qrCode: "synthetic-pairing-code" });
-  expect(await handlers.get_status!({}, {})).toMatchObject({ qrCode: null });
   listeners["connection.update"]!({ connection: "open" } as never);
   listeners["contacts.upsert"]!([{ id: "42@lid", name: "Saved contact" }] as never);
   listeners["contacts.update"]!([{ id: "42@lid", name: "Updated contact" }] as never);

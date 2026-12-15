@@ -1,7 +1,7 @@
-import type { TransitFileWriter } from "../../core/types.ts";
-import type { ProviderRuntimeHandler } from "../provider-executors.ts";
+import type { ProviderRuntimeHandler, TransitFileWriter } from "./types.ts";
 import type { ConnectionState, WASocket } from "@whiskeysockets/baileys";
 
+import { ProviderRequestError, providerFetch } from "@oomol-lab/open-connector/provider";
 import makeWASocket, {
   Browsers,
   DisconnectReason,
@@ -10,17 +10,17 @@ import makeWASocket, {
   proto,
   useMultiFileAuthState,
 } from "@whiskeysockets/baileys";
+import { createHash } from "node:crypto";
 import { openAsBlob } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import pino from "pino";
 import { z } from "zod";
-import { sha256Hex } from "../../core/aws-sigv4.ts";
-import { providerFetch, providerInputError, ProviderRequestError, runProviderRequest } from "../provider-runtime.ts";
 import { requestOlderHistory } from "./history.ts";
 import { MediaUnavailableError, recoverMedia } from "./media.ts";
 import { senderNames } from "./names.ts";
 import { WhatsappStore } from "./store.ts";
+import { providerInputError, runProviderRequest } from "./support.ts";
 
 export interface WhatsappBaileysLocalContext {
   signal?: AbortSignal;
@@ -51,10 +51,8 @@ let currentSession: BaileysSession | undefined;
 let startPromise: Promise<BaileysSession> | undefined;
 
 export const whatsappBaileysLocalActionHandlers: Record<string, ProviderRuntimeHandler<WhatsappBaileysLocalContext>> = {
-  async get_status() {
-    // The pairing code is a login secret. Only the local terminal helper needs it.
-    const status = await getWhatsappBaileysStatus();
-    return { ...status, qrCode: null };
+  get_status(): Promise<unknown> {
+    return getWhatsappBaileysStatus();
   },
   async list_message_names() {
     const session = await requireStore();
@@ -126,7 +124,7 @@ export const whatsappBaileysLocalActionHandlers: Record<string, ProviderRuntimeH
         process.env.OOMOL_CONNECT_DATA_DIR ?? join(process.cwd(), "data"),
         "whatsapp-baileys",
         "media",
-        sha256Hex(store.account),
+        createHash("sha256").update(store.account).digest("hex"),
       );
       recovered = await runProviderRequest(
         { signal: context.signal, label: "WhatsApp media", timeoutMs: 90_000 },
@@ -287,9 +285,9 @@ function connectSocket(session: BaileysSession): void {
     try {
       if (!session.store) throw new Error("Source account identity is not available yet.");
       work();
-    } catch {
+    } catch (error) {
       session.halted = true;
-      session.lastError = "WhatsApp history could not be persisted. History retrieval stopped.";
+      session.lastError = `WhatsApp history could not be persisted. History retrieval stopped: ${error instanceof Error ? error.message : "storage error"}`;
       socket.end(new Error(session.lastError));
     }
   };
@@ -356,7 +354,7 @@ function handleConnectionUpdate(session: BaileysSession, socket: WASocket, updat
   session.status = loggedOut ? "logged_out" : "disconnected";
   session.lastError = loggedOut
     ? "WhatsApp logged out this linked device. Retained history is still readable."
-    : `WhatsApp disconnected (${error?.output?.statusCode ?? "unknown"}); reconnecting with the existing login.`;
+    : `WhatsApp disconnected (${error?.output?.statusCode ?? "unknown"}: ${update.lastDisconnect?.error?.message ?? "no reason supplied"}); reconnecting with the existing login.`;
   if (!loggedOut && !session.reconnectTimer) {
     session.reconnectTimer = setTimeout(() => {
       session.reconnectTimer = undefined;

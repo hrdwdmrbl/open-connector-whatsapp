@@ -6,9 +6,9 @@ import { chmodSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { providerInputError } from "../provider-runtime.ts";
 import { decryptMessageEdit } from "./edits.ts";
 import { normalizeMessage } from "./messages.ts";
+import { providerInputError } from "./support.ts";
 
 interface MessageRow {
   sequence: number;

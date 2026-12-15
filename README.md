@@ -2,50 +2,80 @@
 
 Read WhatsApp chat history and media using a local Baileys linked device.
 
-This community provider runs inside [OpenConnector](https://github.com/oomol-lab/open-connector) under the service ID `whatsapp_baileys_local`. The host supplies the server, shared modules and action catalog.
+This [OpenConnector custom provider](https://github.com/oomol-lab/open-connector/blob/v1.12.0/docs/headless.md#custom-providers) registers as `whatsapp_baileys_local`. It loads the executor on first use. The host keeps its built-in providers and action catalog.
 
-## Install and test
+## Install
 
-Use Node.js 24.22.1 and npm. Run these commands from the root of this repository in a POSIX shell. They create a new sibling checkout of the [tested host revision](https://github.com/oomol-lab/open-connector/commit/f7a2eb3eb691d8be87ca50d34407946ce394f058). Choose an unused directory for the host.
+Use Node.js 24.22.1 or later, npm and Git. In your Node application, install the provider directly from GitHub. The package builds during installation.
 
 ```sh
-host="../open-connector-whatsapp-host"
-git clone --no-checkout --filter=blob:none https://github.com/oomol-lab/open-connector.git "$host"
-git -C "$host" checkout --detach f7a2eb3eb691d8be87ca50d34407946ce394f058
-cp -R src/providers/whatsapp_baileys_local "$host/src/providers/"
-cd "$host"
-npm ci
-npm install --save-exact @whiskeysockets/baileys@7.0.0-rc14 qrcode-terminal@0.12.0 @types/qrcode-terminal@0.12.2
-npm run generate:catalog
-npx vitest run src/providers/whatsapp_baileys_local
+npm install @oomol-lab/open-connector@1.12.0 github:hrdwdmrbl/open-connector-whatsapp
+```
+
+In an existing host, import `whatsapp` and add it to the `customProviders` array passed to `createConnectorRuntime`. Register each service ID once. If you previously copied this provider into the host's source, start with a clean upstream host to avoid a duplicate ID.
+
+## Check registration
+
+Save this as [example.mjs](example.mjs) and run `node example.mjs` in your application directory. It lists the actions in process, without opening a port or reading personal records.
+
+```js
+import { createConnectorRuntime } from "@oomol-lab/open-connector";
+import whatsapp from "open-connector-whatsapp";
+
+const publicOrigin = "http://127.0.0.1:3000";
+const host = await createConnectorRuntime({
+  dataDir: process.env.OOMOL_CONNECT_DATA_DIR ?? "./data",
+  publicOrigin,
+  customProviders: [whatsapp],
+});
+
+try {
+  const response = await host.fetch(new Request(publicOrigin + "/v1/actions?service=whatsapp_baileys_local"));
+  if (!response.ok) throw new Error("Catalog request failed");
+  const { data } = await response.json();
+  console.log(data.map((action) => action.id));
+} finally {
+  await host.close();
+}
 ```
 
 ## Set up WhatsApp History
 
-This unofficial integration uses [Baileys](https://github.com/WhiskeySockets/Baileys). Keep the host stopped while pairing. In a private, interactive terminal inside the host checkout, run `node src/providers/whatsapp_baileys_local/link.ts`. Scan the QR code in WhatsApp under **Settings → Linked devices**. Wait for `authenticated` and stop the helper with Ctrl+C before starting the server. Never share the code or record the terminal.
+This unofficial integration uses [Baileys](https://github.com/WhiskeySockets/Baileys). Keep the host stopped while pairing. In a private, interactive terminal in the host application directory, run `npx --no-install whatsapp-link`. Scan the QR code in WhatsApp under **Settings → Linked devices**. Wait for `authenticated` and stop the helper with Ctrl+C before starting the server. Never share the code or record the terminal.
 
 The helper and host must use the same `OOMOL_CONNECT_DATA_DIR` (default `./data`). The `whatsapp-baileys` folder contains linked-device credentials, retained messages and cached media. Keep it private. Only use one process per session.
 
-## Try it
+## Make a first request
 
-Start the host from the same checkout. Keep the server on loopback and restrict access to trusted clients. See the [host settings](https://github.com/oomol-lab/open-connector/blob/f7a2eb3eb691d8be87ca50d34407946ce394f058/docs/quickstart.md#runtime-settings) for access tokens and storage.
+After setup, replace the body of the example's `try` block with the following read. The response may contain private data. Inspect `result.data` only in a trusted environment.
 
-```sh
-HOST=127.0.0.1 npm start
-```
-
-In another terminal, try this read on a default local installation. If you configured runtime authentication, include your bearer token.
-
-```sh
-curl -sS -X POST http://127.0.0.1:3000/v1/actions/whatsapp_baileys_local.get_status \
-  -H 'content-type: application/json' \
-  -d '{"input":{}}'
+```js
+const response = await host.fetch(new Request(publicOrigin + "/v1/actions/whatsapp_baileys_local.get_status", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ input: {} }),
+}));
+const result = await response.json();
+console.log(response.status, result.success);
 ```
 
 `get_status` starts or inspects the local session. Its response omits the pairing code. Use `list_chats` and `list_messages` to browse local history, `list_changes` to follow updates and `download_attachment` for media. `request_history` asks the phone for older messages. Completeness depends on what WhatsApp delivers. The provider exposes no chat sending, read receipt or logout action.
 
-See the [provider source](src/providers/whatsapp_baileys_local) and the [local API reference](http://127.0.0.1:3000/docs) for the full input and output schemas.
+The [action definitions](src/actions.ts) describe the inputs and outputs. For a long-running server, follow the [Node host guide](https://github.com/oomol-lab/open-connector/blob/v1.12.0/docs/headless.md). Restrict both management and runtime access. The provider uses the host user's local permissions.
+
+## Development
+
+From a clone of this repository, run the following commands. Tests use fixtures.
+
+```sh
+npm ci
+npm run check
+npm test
+node example.mjs
+```
 
 ## License
 
 This provider carries the [Apache 2.0 license](LICENSE.txt) and [notices](NOTICE.md) of its original source tree. OpenConnector and third-party dependencies are distributed separately under their own terms.
+
+The pinned Baileys release depends on [libsignal 6.0.1](https://www.npmjs.com/package/libsignal/v/6.0.1), which declares GPL-3.0 in its package metadata. See the [dependency lockfile](package-lock.json).

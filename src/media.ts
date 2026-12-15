@@ -1,12 +1,12 @@
-import type { ProviderFetch } from "../provider-runtime.ts";
+import type { ProviderFetch } from "./types.ts";
 import type { MediaType, WAMessage } from "@whiskeysockets/baileys";
 
+import { ProviderRequestError } from "@oomol-lab/open-connector/provider";
 import { getMediaKeys, getUrlFromDirectPath, normalizeMessageContent, proto } from "@whiskeysockets/baileys";
 import { createDecipheriv, createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { mkdir, open, rename, stat, statfs, unlink } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { ProviderRequestError } from "../provider-runtime.ts";
 
 export interface RecoveredMedia {
   path: string;

@@ -1,14 +1,10 @@
-import { fileURLToPath } from "node:url";
+#!/usr/bin/env node
 import qrcode from "qrcode-terminal";
 import { getWhatsappBaileysStatus } from "./runtime.ts";
-
-// Reuse the host data directory; never create a second login store in this repository.
-process.chdir(fileURLToPath(new URL("../../../", import.meta.url)));
 
 let lastQrCode: string | null = null;
 let lastStatus = "";
 
-if (!process.stdout.isTTY) throw new Error("Run the pairing helper in a private, interactive terminal.");
 console.log("Starting local WhatsApp Baileys session.");
 console.log("Scan the QR code below from WhatsApp > Settings > Linked devices.");
 

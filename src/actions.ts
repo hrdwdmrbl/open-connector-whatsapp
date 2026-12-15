@@ -1,7 +1,6 @@
-import type { ActionDefinition } from "../../core/types.ts";
+import type { ActionDefinition } from "./types.ts";
 
-import { s } from "../../core/json-schema.ts";
-import { defineProviderAction } from "../../core/provider-definition.ts";
+import { defineProviderAction, s } from "@oomol-lab/open-connector/provider";
 
 const service = "whatsapp_baileys_local";
 const limit = s.integer({
@@ -91,7 +90,8 @@ export const whatsappBaileysLocalActions: ActionDefinition[] = [
   defineProviderAction(service, {
     name: "get_status",
     operationType: "read",
-    description: "Start or inspect the local Baileys session. Use the local terminal helper for pairing.",
+    description:
+      "Start or inspect the local Baileys session. When pairing is required, return the current QR payload for scanning in WhatsApp > Linked devices.",
     inputSchema: s.object("No input is required.", {}),
     outputSchema: s.object(
       "Local Baileys session status.",
@@ -102,7 +102,7 @@ export const whatsappBaileysLocalActions: ActionDefinition[] = [
         registered: s.boolean("Whether a persisted WhatsApp login is present."),
         userId: s.nullableString("The connected WhatsApp account JID when authenticated."),
         userName: s.nullableString("The connected WhatsApp account display name when available."),
-        qrCode: s.nullableString("Always null. Pair using the local terminal helper."),
+        qrCode: s.nullableString("Current raw QR payload when pairing is pending."),
         chatCount: s.integer("Number of persistently stored chats."),
         messageCount: s.integer("Number of persistently stored messages."),
         durableHistory: s.boolean("Whether an account-scoped persistent message store is open."),
@@ -162,7 +162,7 @@ export const whatsappBaileysLocalActions: ActionDefinition[] = [
     inputSchema: s.object(
       "Chat message query.",
       {
-        chatId: s.nonEmptyString("WhatsApp chat JID, such as 12025550100@s.whatsapp.net."),
+        chatId: s.nonEmptyString("WhatsApp chat JID, such as 14155551234@s.whatsapp.net."),
         limit,
         cursor: s.string("nextCursor returned by the preceding page for this account and chat."),
       },

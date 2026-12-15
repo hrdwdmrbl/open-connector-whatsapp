@@ -1,12 +1,12 @@
 import type { WAMessage } from "@whiskeysockets/baileys";
 
+import { createProviderFetch } from "@oomol-lab/open-connector/provider";
 import { getMediaKeys } from "@whiskeysockets/baileys";
 import { createCipheriv, createHash, createHmac } from "node:crypto";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { createProviderFetch } from "../provider-runtime.ts";
 import { MediaUnavailableError, recoverMedia } from "./media.ts";
 
 const directories: string[] = [];
@@ -83,7 +83,7 @@ it("keeps temporary server errors retryable", async () => {
 it("rejects corrupt ciphertext and leaves no incomplete cache entry", async () => {
   const f = await fixture();
   const corrupt = Buffer.from(f.encrypted);
-  corrupt[17] ^= 1;
+  corrupt[17] = corrupt[17]! ^ 1;
   await expect(
     recoverMedia({
       ...f,

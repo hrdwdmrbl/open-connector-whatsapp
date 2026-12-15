@@ -1,11 +1,8 @@
-import type { ProviderDefinition } from "../../core/types.ts";
+import type { ProviderDefinition } from "./types.ts";
 
 import { whatsappBaileysLocalActions } from "./actions.ts";
 
 const service = "whatsapp_baileys_local";
-
-/** Local executors require Node.js and persist the Baileys session on this host. */
-export const nodeOnly = true;
 
 /**
  * Local, read-only personal WhatsApp provider with durable Baileys history.
